@@ -406,15 +406,10 @@ private val SORTS = listOf("name" to "לפי שם", "new" to "החדשות קו�
         }
     val shownFolders = folders.filter { q.isBlank() || it.name.contains(q, ignoreCase = true) }
     val sortLabel = SORTS.firstOrNull { it.first == d.sort }?.second ?: "לפי שם"
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("הספרייה שלי", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            if (d.folder != null) IconButton(onRefresh) { Icon(Icons.Rounded.Refresh, "רענן את הרשימה") }
-        }
-        FilledTonalButton({ pick.launch(null) }, Modifier.fillMaxWidth().height(48.dp)) {
-            Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(if (d.folder == null) "בחר תיקיית הקלטות" else "החלף תיקייה")
-        }
-        if (d.folder != null) {
+    val compact = isCompactScreen(); val narrowW = isNarrowScreen()
+    val showEmpty = d.folder != null && list.isEmpty() && shownFolders.isEmpty()
+    val controls: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (!atRoot) {
                     FilledTonalIconButton({ onBack() }, Modifier.size(38.dp)) { Icon(Icons.Rounded.ArrowForward, "חזרה") }
@@ -441,14 +436,26 @@ private val SORTS = listOf("name" to "לפי שם", "new" to "החדשות קו�
                 Text("${shownFolders.size} תיקיות · ${list.size} הקלטות", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = if (narrowW) 10.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("הספרייה שלי", Modifier.weight(1f), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (d.folder != null && compact) IconButton({ pick.launch(null) }) { Icon(Icons.Rounded.FolderOpen, "החלף תיקייה") }
+            if (d.folder != null) IconButton(onRefresh) { Icon(Icons.Rounded.Refresh, "רענן את הרשימה") }
+        }
+        if (d.folder == null || !compact) FilledTonalButton({ pick.launch(null) }, Modifier.fillMaxWidth().height(if (compact) 44.dp else 48.dp)) {
+            Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text(if (d.folder == null) "בחר תיקיית הקלטות" else "החלף תיקייה")
+        }
+        if (d.folder != null && (!compact || showEmpty)) controls()
         if (d.folder == null) Empty(Icons.Rounded.LibraryMusic, "בחר תיקייה כדי להתחיל")
         else if (list.isEmpty() && shownFolders.isEmpty()) Empty(Icons.Rounded.LibraryMusic, if (q.isNotBlank()) "אין תוצאות לחיפוש" else if (onlyNew || onlyProgress) "אין הקלטות שמתאימות לסינון" else "התיקייה ריקה")
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+            if (compact) item(key = "controls") { controls() }
             items(shownFolders, key = { "f:" + it.name }) { f ->
                 Card(Modifier.fillMaxWidth().clickable { onEnter(f) }, shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = .18f)), Alignment.Center) {
+                    Row(Modifier.padding(if (compact) 10.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(if (compact) 38.dp else 44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = .18f)), Alignment.Center) {
                             Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.secondary)
                         }
                         Spacer(Modifier.width(12.dp))
@@ -472,8 +479,8 @@ private val SORTS = listOf("name" to "לפי שם", "new" to "החדשות קו�
                 Card(Modifier.fillMaxWidth().clickable { onPlay(c) }, shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceContainer)) {
                     Column {
-                        Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f)), Alignment.Center) {
+                        Row(Modifier.padding(start = if (compact) 10.dp else 14.dp, top = if (compact) 6.dp else 10.dp, bottom = if (compact) 6.dp else 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(if (compact) 38.dp else 44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f)), Alignment.Center) {
                                 Icon(if (active) Icons.Rounded.GraphicEq else if (done) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
                             }
                             Spacer(Modifier.width(12.dp))
@@ -580,40 +587,66 @@ fun peaks(env: FloatArray?, n: Int): FloatArray {
     val sleepLeft = if (sleepAt > now) (sleepAt - now) / 60000 + 1 else 0L
 
     val compact = isCompactScreen()
-    Column(Modifier.fillMaxSize().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (isNarrowScreen()) 12.dp else 16.dp).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)) {
-        Column {
-            Text(cur.name.substringBeforeLast('.'), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (env == null) "מנתח את ההקלטה..." else "פרק ${cuts.count { it <= pos } + 1} מתוך ${cuts.size + 1}  •  ${marks.size} סימונים",
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Card(Modifier.fillMaxWidth().then(if (compact) Modifier.height(170.dp) else Modifier.weight(1f)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(14.dp).fillMaxSize()) {
-                Wave(env, pos, dur, cuts, marks, modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 90.dp)) { seek(it) }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween) {
-                    Text(fmt(pos), style = MaterialTheme.typography.labelLarge)
-                    if (env == null) Text("מנתח...", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("נותרו " + fmt(dur - pos), style = MaterialTheme.typography.labelLarge)
-                }
+    val cfg = LocalConfiguration.current
+    val landscape = cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenWidthDp >= 480
+    val tight = cfg.screenHeightDp < 640 || landscape
+    val padH = if (isNarrowScreen()) 12.dp else 16.dp
+    val gap = if (compact) 8.dp else 10.dp
+    val header: @Composable () -> Unit = {
+    Column {
+        Text(cur.name.substringBeforeLast('.'), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (env == null) "מנתח את ההקלטה..." else "פרק ${cuts.count { it <= pos } + 1} מתוך ${cuts.size + 1}  •  ${marks.size} סימונים",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    }
+    val waveCard: @Composable (Modifier) -> Unit = { cardMod ->
+    Card(cardMod.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(14.dp).fillMaxSize()) {
+            Wave(env, pos, dur, cuts, marks, modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 90.dp)) { seek(it) }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween) {
+                Text(fmt(pos), style = MaterialTheme.typography.labelLarge)
+                if (env == null) Text("מנתח...", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("נותרו " + fmt(dur - pos), style = MaterialTheme.typography.labelLarge)
             }
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-            IconButton({ prevChapter() }, Modifier.size(46.dp)) { Icon(Icons.Rounded.SkipPrevious, "פרק קודם", Modifier.size(28.dp)) }
-            IconButton({ seek(pos - d.skipSec * 1000L) }, Modifier.size(52.dp)) { SkipIcon(true, d.skipSec, 34.dp) }
-            FilledIconButton({ runCatching { if (p.isPlaying) p.pause() else p.play() } }, Modifier.size(70.dp)) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "נגן או השהה", Modifier.size(40.dp))
+    }
+    }
+    val transport: @Composable () -> Unit = {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+        IconButton({ prevChapter() }, Modifier.size(if (tight) 42.dp else 46.dp)) { Icon(Icons.Rounded.SkipPrevious, "פרק קודם", Modifier.size(28.dp)) }
+        IconButton({ seek(pos - d.skipSec * 1000L) }, Modifier.size(if (tight) 46.dp else 52.dp)) { SkipIcon(true, d.skipSec, 34.dp) }
+        FilledIconButton({ runCatching { if (p.isPlaying) p.pause() else p.play() } }, Modifier.size(if (tight) 58.dp else 70.dp)) {
+            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "נגן או השהה", Modifier.size(if (tight) 34.dp else 40.dp))
+        }
+        IconButton({ seek(pos + d.skipSec * 1000L) }, Modifier.size(if (tight) 46.dp else 52.dp)) { SkipIcon(false, d.skipSec, 34.dp) }
+        IconButton({ nextChapter() }, Modifier.size(if (tight) 42.dp else 46.dp)) { Icon(Icons.Rounded.SkipNext, "פרק הבא", Modifier.size(28.dp)) }
+    }
+    }
+    val noteRow: @Composable () -> Unit = {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(note, { note = it }, Modifier.weight(1f), placeholder = { Text("הערה לנקודה") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+        FilledIconButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); set { x -> x.copy(marks = x.marks + Mark(key, pos, note.ifBlank { "סימנייה" })) }; note = "" }, Modifier.size(if (tight) 46.dp else 52.dp)) { Icon(Icons.Rounded.Bookmark, "הוסף סימנייה") }
+        FilledIconButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); set { x -> x.copy(marks = x.marks + Mark(key, pos, note.ifBlank { "דגל" }, true)) }; note = "" }, Modifier.size(if (tight) 46.dp else 52.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = androidx.compose.ui.graphics.Color.White)) { Icon(Icons.Rounded.Flag, "הוסף דגל") }
+    }
+    }
+    val actions: @Composable () -> Unit = {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onGesture, Modifier.weight(1f).height(if (tight) 42.dp else 48.dp)) { Icon(Icons.Rounded.DirectionsWalk, null); Spacer(Modifier.width(6.dp)); Text("מצב הליכה") }
+        FilledTonalButton({ sheet = true }, Modifier.weight(1f).height(if (tight) 42.dp else 48.dp)) { Icon(Icons.Rounded.FormatListBulleted, null); Spacer(Modifier.width(6.dp)); Text("עוד") }
+    }
+    }
+    if (landscape) {
+        Row(Modifier.fillMaxSize().padding(horizontal = padH, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) { header(); waveCard(Modifier.weight(1f)) }
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
+                transport(); PlayerOptions(d, set, p, sleepLeft, onSleep); noteRow(); actions()
             }
-            IconButton({ seek(pos + d.skipSec * 1000L) }, Modifier.size(52.dp)) { SkipIcon(false, d.skipSec, 34.dp) }
-            IconButton({ nextChapter() }, Modifier.size(46.dp)) { Icon(Icons.Rounded.SkipNext, "פרק הבא", Modifier.size(28.dp)) }
         }
-        PlayerOptions(d, set, p, sleepLeft, onSleep)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(note, { note = it }, Modifier.weight(1f), placeholder = { Text("הערה לנקודה") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            FilledIconButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); set { x -> x.copy(marks = x.marks + Mark(key, pos, note.ifBlank { "סימנייה" })) }; note = "" }, Modifier.size(52.dp)) { Icon(Icons.Rounded.Bookmark, "הוסף סימנייה") }
-            FilledIconButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); set { x -> x.copy(marks = x.marks + Mark(key, pos, note.ifBlank { "דגל" }, true)) }; note = "" }, Modifier.size(52.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = androidx.compose.ui.graphics.Color.White)) { Icon(Icons.Rounded.Flag, "הוסף דגל") }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onGesture, Modifier.weight(1f).height(48.dp)) { Icon(Icons.Rounded.DirectionsWalk, null); Spacer(Modifier.width(6.dp)); Text("מצב הליכה") }
-            FilledTonalButton({ sheet = true }, Modifier.weight(1f).height(48.dp)) { Icon(Icons.Rounded.FormatListBulleted, null); Spacer(Modifier.width(6.dp)); Text("עוד") }
+    } else {
+        Column(Modifier.fillMaxSize().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = padH).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
+            header()
+            waveCard(if (compact) Modifier.height(if (cfg.screenHeightDp < 600) 140.dp else 170.dp) else Modifier.weight(1f))
+            transport(); PlayerOptions(d, set, p, sleepLeft, onSleep); noteRow(); actions()
         }
     }
     if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) {

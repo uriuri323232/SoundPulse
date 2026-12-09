@@ -72,6 +72,8 @@ private val Coral = Color(0xFFE5566D)
         val sleepLeft = if (sleepAt > now) (sleepAt - now) / 60000 + 1 else 0L
 
         val compact = isCompactScreen()
+        val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val tight = screenH < 640
         Column(Modifier.fillMaxSize().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = if (isNarrowScreen()) 12.dp else 18.dp).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "חזרה לספרייה", tint = White) }
@@ -79,7 +81,7 @@ private val Coral = Color(0xFFE5566D)
                 IconButton({ sheet = true }) { Icon(Icons.Rounded.MoreVert, "פרקים וסימונים", tint = White) }
             }
             // "art" = the live waveform, filling the free space
-            Box(Modifier.fillMaxWidth().then(if (compact) Modifier.height(170.dp) else Modifier.weight(1f).heightIn(min = 120.dp)).clip(RoundedCornerShape(if (skin == Skin.YTM) 10.dp else 16.dp))
+            Box(Modifier.fillMaxWidth().then(if (compact) Modifier.height(if (screenH < 600) 140.dp else 170.dp) else Modifier.weight(1f).heightIn(min = 120.dp)).clip(RoundedCornerShape(if (skin == Skin.YTM) 10.dp else 16.dp))
                 .background(Brush.linearGradient(listOf(accent.copy(alpha = .9f), Color(pal.c2).copy(alpha = .55f), Color(pal.c3).copy(alpha = .4f))))) {
                 Box(Modifier.align(Alignment.Center).fillMaxSize().padding(14.dp)) { Wave(env, pos, dur, cuts, marks, modifier = Modifier.fillMaxSize()) { seek(it) } }
                 Text(cur.name.substringBeforeLast('.'), Modifier.align(Alignment.BottomStart).padding(14.dp),
@@ -103,8 +105,8 @@ private val Coral = Color(0xFFE5566D)
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                 IconButton({ prevChapter() }, Modifier.size(46.dp)) { Icon(Icons.Rounded.SkipPrevious, "פרק קודם", Modifier.size(30.dp), tint = White) }
                 IconButton({ seek(pos - d.skipSec * 1000L) }, Modifier.size(46.dp)) { SkipIcon(true, d.skipSec, 30.dp, White) }
-                Box(Modifier.size(66.dp).clip(CircleShape).background(White).clickable { runCatching { if (p.isPlaying) p.pause() else p.play() } }, Alignment.Center) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "נגן או השהה", Modifier.size(38.dp), tint = Black)
+                Box(Modifier.size(if (tight) 56.dp else 66.dp).clip(CircleShape).background(White).clickable { runCatching { if (p.isPlaying) p.pause() else p.play() } }, Alignment.Center) {
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "נגן או השהה", Modifier.size(if (tight) 32.dp else 38.dp), tint = Black)
                 }
                 IconButton({ seek(pos + d.skipSec * 1000L) }, Modifier.size(46.dp)) { SkipIcon(false, d.skipSec, 30.dp, White) }
                 IconButton({ nextChapter() }, Modifier.size(46.dp)) { Icon(Icons.Rounded.SkipNext, "פרק הבא", Modifier.size(30.dp), tint = White) }
@@ -116,8 +118,8 @@ private val Coral = Color(0xFFE5566D)
                 FilledIconButton({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); set { x -> x.copy(marks = x.marks + Mark(key, pos, note.ifBlank { "דגל" }, true)) }; note = "" }, Modifier.size(52.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = White)) { Icon(Icons.Rounded.Flag, "דגל") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onGesture, Modifier.weight(1f).height(48.dp)) { Icon(Icons.Rounded.DirectionsWalk, null); Spacer(Modifier.width(6.dp)); Text("מצב הליכה") }
-                FilledTonalButton({ sheet = true }, Modifier.weight(1f).height(48.dp)) { Icon(Icons.Rounded.FormatListBulleted, null); Spacer(Modifier.width(6.dp)); Text("פרקים וסימונים") }
+                FilledTonalButton(onGesture, Modifier.weight(1f).height(if (tight) 42.dp else 48.dp)) { Icon(Icons.Rounded.DirectionsWalk, null); Spacer(Modifier.width(6.dp)); Text("מצב הליכה") }
+                FilledTonalButton({ sheet = true }, Modifier.weight(1f).height(if (tight) 42.dp else 48.dp)) { Icon(Icons.Rounded.FormatListBulleted, null); Spacer(Modifier.width(6.dp)); Text("פרקים וסימונים") }
             }
         }
         if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) {

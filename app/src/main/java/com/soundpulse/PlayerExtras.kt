@@ -35,11 +35,13 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 private val SLEEP_MIN = listOf(5, 15, 30, 45, 60, 90)
 
 @Composable private fun RowScope.OptTile(icon: ImageVector, title: String, state: String, active: Boolean, onClick: () -> Unit) {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val tight = cfg.screenHeightDp < 700 || cfg.screenWidthDp < 360
     Surface(onClick = onClick, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
         color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(22.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(10.dp))
+        Row(Modifier.padding(horizontal = if (tight) 8.dp else 10.dp, vertical = if (tight) 3.dp else 6.dp).heightIn(min = if (tight) 40.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(if (tight) 20.dp else 22.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(if (tight) 8.dp else 10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
