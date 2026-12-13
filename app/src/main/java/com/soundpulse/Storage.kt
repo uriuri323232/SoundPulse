@@ -20,6 +20,13 @@ import java.security.MessageDigest
 
 class Scan(val dups: List<Clip>, val old: List<Clip>, val junk: List<Clip>)
 
+/** Cheap pre-check: hash of the first 64 KB only. Files that differ here are certainly not duplicates, so they skip the full read. */
+private fun headHash(ctx: Context, u: Uri): String {
+    val md = MessageDigest.getInstance("MD5"); val b = ByteArray(65536)
+    runCatching { ctx.contentResolver.openInputStream(u)?.use { s -> var n = s.read(b); if (n > 0) md.update(b, 0, n) } }
+    return md.digest().joinToString("") { "%02x".format(it) }
+}
+
 private fun hash(ctx: Context, u: Uri): String {
     val md = MessageDigest.getInstance("MD5"); val b = ByteArray(65536)
     runCatching { ctx.contentResolver.openInputStream(u)?.use { s -> while (true) { val n = s.read(b); if (n < 0) break; md.update(b, 0, n) } } }
@@ -31,7 +38,7 @@ fun scan(ctx: Context, all: List<Clip>, oldDays: Int = 90): Scan {
         n.endsWith(".tmp") || n.endsWith(".temp") || n.endsWith(".part") || n.endsWith(".crdownload") || n.startsWith("~") || n.startsWith(".") || it.size == 0L }
     val aud = all.filter { it.audio && it !in junk }
     val dups = aud.groupBy { it.size }.values.filter { it.size > 1 }.flatMap { g ->
-        g.groupBy { hash(ctx, it.uri) }.values.filter { it.size > 1 }.flatMap { it.sortedBy { c -> c.mod }.drop(1) }
+        g.groupBy { headHash(ctx, it.uri) }.values.filter { it.size > 1 }.flatMap { it.groupBy { c -> hash(ctx, c.uri) }.values }.filter { it.size > 1 }.flatMap { it.sortedBy { c -> c.mod }.drop(1) }
     }
     val old = aud.filter { it !in dups && System.currentTimeMillis() - it.mod > oldDays * 86_400_000L }
     return Scan(dups, old, junk)

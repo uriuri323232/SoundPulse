@@ -122,7 +122,10 @@ fun marksText(marks: List<Mark>, nameOf: (String) -> String): String =
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var d by remember { mutableStateOf(store.load()) }
-    val set: Setter = { f -> d = f(d); val snap = d; scope.launch(Dispatchers.IO) { store.save(snap) } }
+    // Saves go through one conflated channel: always in order, and bursts of changes collapse into one disk write.
+    val saveCh = remember { kotlinx.coroutines.channels.Channel<AppData>(kotlinx.coroutines.channels.Channel.CONFLATED) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { for (snap in saveCh) store.save(snap) } }
+    val set: Setter = { f -> d = f(d); saveCh.trySend(d) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var all by remember { mutableStateOf(listOf<Clip>()) }
     var subfolders by remember { mutableStateOf(listOf<Folder>()) }
@@ -314,7 +317,7 @@ fun marksText(marks: List<Mark>, nameOf: (String) -> String): String =
     var dur by remember { mutableLongStateOf(1L) }
     var playing by remember { mutableStateOf(false) }
     val btn = if (isNarrowScreen()) 40.dp else 48.dp
-    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; delay(500) } }
+    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; delay(if (playing) 500 else 1500) } }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Column {
             LinearProgressIndicator(progress = { (pos.toFloat() / dur).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(3.dp))
@@ -405,6 +408,7 @@ private val SORTS = listOf("name" to "לפי שם", "new" to "החדשות קו�
             }
         }
     val shownFolders = folders.filter { q.isBlank() || it.name.contains(q, ignoreCase = true) }
+    val markCount = remember(d.marks) { d.marks.groupingBy { it.uri }.eachCount() }
     val sortLabel = SORTS.firstOrNull { it.first == d.sort }?.second ?: "לפי שם"
     val compact = isCompactScreen(); val narrowW = isNarrowScreen()
     val showEmpty = d.folder != null && list.isEmpty() && shownFolders.isEmpty()
@@ -467,7 +471,7 @@ private val SORTS = listOf("name" to "לפי שם", "new" to "החדשות קו�
             items(list, key = { "c:" + it.uri.toString() }) { c ->
                 val k = c.uri.toString()
                 val done = k in d.played; val active = c.uri == cur?.uri
-                val nm = d.marks.count { it.uri == k }
+                val nm = markCount[k] ?: 0
                 val resume = d.pos[k] ?: 0L
                 val total = d.dur[k] ?: 0L
                 var menu by remember { mutableStateOf(false) }
@@ -576,7 +580,7 @@ fun peaks(env: FloatArray?, n: Int): FloatArray {
     var editing by remember { mutableStateOf<Mark?>(null) }
     var sheet by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; now = System.currentTimeMillis() / 10000 * 10000; delay(250) } }
+    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; now = System.currentTimeMillis() / 10000 * 10000; delay(if (playing) 250 else 500) } }
     if (cur == null) { Empty(Icons.Rounded.GraphicEq, "בחר הקלטה מהספרייה"); return }
     val key = cur.uri.toString()
     val marks = d.marks.filter { it.uri == key }.sortedBy { it.ms }

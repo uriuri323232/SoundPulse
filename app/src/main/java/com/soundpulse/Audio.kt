@@ -152,7 +152,7 @@ private fun decodeEnvelope(ctx: Context, uri: Uri): FloatArray {
     val f = ex.getTrackFormat(ti)
     val per = (f.getInteger(MediaFormat.KEY_SAMPLE_RATE) * f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) / 10).coerceAtLeast(1)
     val codec = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!)
-    val info = MediaCodec.BufferInfo(); val out = ArrayList<Float>()
+    val info = MediaCodec.BufferInfo(); var out = FloatArray(4096); var cnt = 0
     var eos = false; var done = false; var mx = 0; var n = 0
     try {
     codec.configure(f, null, null, 0); codec.start()
@@ -168,13 +168,13 @@ private fun decodeEnvelope(ctx: Context, uri: Uri): FloatArray {
         val o = codec.dequeueOutputBuffer(info, 5000)
         if (o >= 0) {
             val sb = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            while (sb.hasRemaining()) { val v = abs(sb.get().toInt()); if (v > mx) mx = v; if (++n >= per) { out.add(mx / 32768f); mx = 0; n = 0 } }
+            while (sb.hasRemaining()) { val v = abs(sb.get().toInt()); if (v > mx) mx = v; if (++n >= per) { if (cnt == out.size) out = out.copyOf(cnt * 2); out[cnt++] = mx / 32768f; mx = 0; n = 0 } }
             codec.releaseOutputBuffer(o, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
         }
     }
     } finally { runCatching { codec.stop() }; runCatching { codec.release() }; runCatching { ex.release() } }
-    return out.toFloatArray()
+    return out.copyOf(cnt)
 }
 
 /** Chapter starts (ms): the middle of any silence of 2 seconds or more, with at least 2 minutes between chapters. */

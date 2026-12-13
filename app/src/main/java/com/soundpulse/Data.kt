@@ -45,7 +45,32 @@ fun clips(ctx: Context, tree: Uri): List<Clip> = runCatching {
 fun rootDoc(ctx: Context, tree: Uri): DocumentFile? = runCatching { DocumentFile.fromTreeUri(ctx, tree) }.getOrNull()
 
 /** Subfolders and files of one folder, for file-explorer style browsing. */
-fun browse(ctx: Context, dir: DocumentFile): Pair<List<Folder>, List<Clip>> = runCatching {
+fun browse(ctx: Context, dir: DocumentFile): Pair<List<Folder>, List<Clip>> =
+    fastBrowse(ctx, dir) ?: slowBrowse(ctx, dir)
+
+/** One ContentResolver query for the whole folder instead of several binder calls per file (much faster on big folders). */
+private fun fastBrowse(ctx: Context, dir: DocumentFile): Pair<List<Folder>, List<Clip>>? = runCatching {
+    val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(dir.uri, android.provider.DocumentsContract.getDocumentId(dir.uri))
+    val cols = arrayOf(
+        android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_SIZE,
+        android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+    val folders = ArrayList<Folder>(); val files = ArrayList<Clip>()
+    ctx.contentResolver.query(children, cols, null, null, null)?.use { c ->
+        while (c.moveToNext()) {
+            val id = c.getString(0) ?: continue
+            val name = c.getString(1) ?: "?"; val mime = c.getString(2) ?: ""
+            val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(dir.uri, id)
+            if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                DocumentFile.fromTreeUri(ctx, u)?.let { folders.add(Folder(it, name)) }
+            } else files.add(Clip(name, u, if (c.isNull(3)) 0L else c.getLong(3), if (c.isNull(4)) 0L else c.getLong(4), mime.startsWith("audio/")))
+        }
+    } ?: return@runCatching null
+    folders.sortBy { it.name.lowercase() }; files.sortBy { it.name.lowercase() }
+    folders to files
+}.getOrNull()
+
+private fun slowBrowse(ctx: Context, dir: DocumentFile): Pair<List<Folder>, List<Clip>> = runCatching {
     val items = dir.listFiles()
     val folders = items.filter { it.isDirectory }
         .map { Folder(it, it.name ?: "?") }.sortedBy { it.name.lowercase() }

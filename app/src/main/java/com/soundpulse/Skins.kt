@@ -57,7 +57,7 @@ private val Coral = Color(0xFFE5566D)
     var note by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Mark?>(null) }
     var sheet by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; now = System.currentTimeMillis() / 10000 * 10000; delay(250) } }
+    LaunchedEffect(Unit) { while (true) { runCatching { pos = p.currentPosition; dur = p.duration.let { if (it > 0) it else 1L }; playing = p.isPlaying }; now = System.currentTimeMillis() / 10000 * 10000; delay(if (playing) 250 else 500) } }
 
     val bg = Brush.verticalGradient(listOf(skinTop(skin, pal), skinBg(skin, pal), skinBg(skin, pal)))
     Box(Modifier.fillMaxSize().background(bg)) {
